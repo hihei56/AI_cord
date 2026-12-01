@@ -212,6 +212,8 @@ function isFirstPersonOnlyReason(reason) {
 
 const DRIFT_SAMPLE = 8;
 const DRIFT_CORPUS_SAMPLE = 30;
+const DRIFT_REASON_MIN_LENGTH = 6;
+const driftReported = new Set();
 async function checkPersonaDrift() {
   const { callChatCompletion } = require('./aiClient');
   const usageLedger = require('./usageLedger');
@@ -241,6 +243,13 @@ async function checkPersonaDrift() {
         const m = line.match(/^\s*(\d+)\s*[|｜:：.]\s*(.+)$/);
         const post = m && recent[Number(m[1]) - 1];
         if (!post || isEmojiOnlyReason(m[2]) || isFirstPersonOnlyReason(m[2])) continue;
+        // 理由が短すぎる(「企業」だけ等)のは判定役の出力が壊れている(issue #81)
+        if (m[2].trim().length < DRIFT_REASON_MIN_LENGTH) continue;
+        // 同じ発言は直近の発言に残っている間、6時間ごとに判定し直されて何度も報告されていた(issue #79, #80)
+        const reportedKey = `${st.id}:${post}`;
+        if (driftReported.has(reportedKey)) continue;
+        driftReported.add(reportedKey);
+        if (driftReported.size > 500) driftReported.delete(driftReported.values().next().value);
         report('persona-drift', st.id, `人格設定(${st.personaName || '不明'})と食い違う発言: ${m[2].trim().slice(0, 60)}`, post);
       }
     } catch (err) {

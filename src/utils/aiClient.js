@@ -63,6 +63,28 @@ function cutAtBoundary(line, maxLength) {
 }
 
 // アカウントの会話上の役割(settings.jsonのroles)
+// 本物の発言(コーパス)でほとんど絵文字を使わない人は、出力からも絵文字を外す。モデルは人格設定に
+// 書いていなくても「〜だろ 😏」のように絵文字を付けたがり、別アカウントの癖(😏)まで移っていた
+// (issue #79, #80: アカウント1のコーパスは1896行中、絵文字のある行が0.6%で😏は0回)。
+// 指示で禁止するより、データに合わせて機械的に外す方が確実
+const EMOJI_RE = /[\p{Extended_Pictographic}\uFE0F\u200D]/gu;
+const EMOJI_HABIT_MIN_LINES = 100;
+const EMOJI_HABIT_RARE_RATE = 0.02;
+function emojiRate(accountState) {
+  if (accountState._emojiRate !== undefined) return accountState._emojiRate;
+  const lines = accountState.corpusLines || [];
+  const rate = lines.length >= EMOJI_HABIT_MIN_LINES ? lines.filter((l) => /\p{Extended_Pictographic}/u.test(l)).length / lines.length : null;
+  accountState._emojiRate = rate;
+  return rate;
+}
+function matchEmojiHabit(text, accountState) {
+  if (!text || !accountState) return text;
+  const rate = emojiRate(accountState);
+  if (rate === null || rate >= EMOJI_HABIT_RARE_RATE) return text;
+  const stripped = text.replace(EMOJI_RE, '').replace(/\s+/g, ' ').trim();
+  return stripped || text;
+}
+
 function charRoleOf(accountState) {
   return accountState?.charRole ? config.roles?.[accountState.charRole] || null : null;
 }
@@ -1044,7 +1066,7 @@ async function getAIResponseOnce(
       }
       // 特定の相手への接し方(通訳の形など)がある時も、1行60文字では収まらないので長めに許す
       const longForm = answerMode || speakerRules.length > 0;
-      const line = toSingleLine(reply, longForm ? { maxLength: answerMaxLength, answerMode: true } : {});
+      const line = matchEmojiHabit(toSingleLine(reply, longForm ? { maxLength: answerMaxLength, answerMode: true } : {}), accountState);
       if (isCopyOfExample(line, observedExamples)) {
         logger.log('AI', `[${accountState.id}] 手本の発言とほぼ同じ文になったため投稿を見送り`);
         return null;
@@ -1169,7 +1191,7 @@ async function generateSelfTalkOnce(accountState = null, topicHint = null, role 
     // 返していた。モデルが暴走して長文を返すと、Discordの投稿上限(2000文字)を
     // 超えて送信自体がエラーになることが実際にあったため、他の返信経路と同じく
     // ここでも必ず1行・上限文字数以内に切り詰める
-    const line = toSingleLine(text.replace(/\n/g, ' ').replace(/^["「]|["」]$/g, ''));
+    const line = matchEmojiHabit(toSingleLine(text.replace(/\n/g, ' ').replace(/^["「]|["」]$/g, '')), accountState);
     return isCopyOfExample(line, observedExamples) ? null : line;
   } catch (err) {
     logger.error('SELF-TALK AI', err);
@@ -1322,5 +1344,6 @@ module.exports = {
   isGarbledOutput,
   isPossessionJoke,
   _visionHealth: visionHealth,
-  _crossAccountRecent: crossAccountRecent
+  _crossAccountRecent: crossAccountRecent,
+  matchEmojiHabit
 };

@@ -187,3 +187,13 @@ test('別のアカウントが最近言ったのとほぼ同じ発言は作り�
   assert.equal(reply, 'ニュース多すぎて追いきれん');
   ai._crossAccountRecent.length = 0;
 });
+
+test('本物の発言でほとんど絵文字を使わないアカウントは、出力から絵文字を外す (issue #79, #80)', () => {
+  const plain = Array.from({ length: 200 }, (_, i) => `普通の発言${i}`);
+  const st = { corpusLines: plain };
+  assert.equal(ai.matchEmojiHabit('でもまだ足りねぇだろ 😏', st), 'でもまだ足りねぇだろ');
+  const emojiLover = { corpusLines: plain.map((l, i) => (i % 5 === 0 ? `${l}😭` : l)) };
+  assert.equal(ai.matchEmojiHabit('それな😭', emojiLover), 'それな😭', '絵文字をよく使う人はそのまま');
+  assert.equal(ai.matchEmojiHabit('😏', st), '😏', '絵文字だけの発言は空にしない');
+  assert.equal(ai.matchEmojiHabit('それな😏', {}), 'それな😏', 'コーパスが無ければ何もしない');
+});

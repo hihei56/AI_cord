@@ -190,3 +190,15 @@ test('人格判定に、本人の実際の発言を正解の口調として渡�
   assert.match(prompt, /本人の実際の過去の発言[\s\S]*嫌すぎる/);
   assert.match(prompt, /前後の会話は見えない/);
 });
+
+test('人格判定で、同じ発言を何度も報告せず、壊れた短い理由は捨てる (issue #79〜#81)', async () => {
+  const st = { id: 'acc9', personaName: 'x', persona: 'p', recentReplies: ['でもまだ足りねぇだろ 😏', 'マジであの企業の不正いつもやらかすし', 'b', 'c'] };
+  selfMonitor.register([{ on() {}, user: null, accountState: st }]);
+  mockLLM(() => '1|シニカルなのに絵文字で茶化していて口調が軽すぎる\n2|企業');
+  await selfMonitor.checkPersonaDrift();
+  const first = selfMonitor.flush();
+  assert.equal(first.length, 1);
+  assert.deepEqual(first[0].samples, ['でもまだ足りねぇだろ 😏']);
+  await selfMonitor.checkPersonaDrift();
+  assert.equal(selfMonitor.flush().length, 0, '同じ発言は二度報告しない');
+});
