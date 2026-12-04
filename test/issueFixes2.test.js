@@ -197,3 +197,24 @@ test('本物の発言でほとんど絵文字を使わないアカウントは�
   assert.equal(ai.matchEmojiHabit('😏', st), '😏', '絵文字だけの発言は空にしない');
   assert.equal(ai.matchEmojiHabit('それな😏', {}), 'それな😏', 'コーパスが無ければ何もしない');
 });
+
+test('本物の発言の長さを超える説明くさい長文は作り直させる。聞かれて答える時は対象外 (issue #84, #85)', async () => {
+  const config = require('../src/utils/config');
+  config.markov.enabled = false;
+  config.ai.twoStage.enabled = false;
+  ai._crossAccountRecent.length = 0;
+  const corpusLines = Array.from({ length: 200 }, (_, i) => `短い発言${i}`.slice(0, 10));
+  const long = '確かに主権未熟だったら境界感覚も曖昧になるし 中国の「国境ゼロ」ビジョン歴史的に見てもかなり奇抜だわ';
+  let n = 0;
+  mockLLM(() => (++n === 1 ? long : 'それは盛りすぎ'));
+  const sp = { author: { id: 'u', username: 'u' }, member: null };
+  const reply = await ai.getAIResponse({ id: 'len', persona: 'p', recentReplies: [], corpusLines }, '国境の話', [], sp, {});
+  assert.equal(reply, 'それは盛りすぎ');
+  assert.equal(ai.tooLongForVoice(long, { corpusLines }), true);
+  assert.equal(ai.tooLongForVoice(long, {}), false, 'コーパスが無ければ制限しない');
+  // 直接聞かれた時は長くてよい
+  mockLLM(() => long);
+  const direct = await ai.getAIResponse({ id: 'len2', persona: 'p', recentReplies: [], corpusLines }, '国境の話', [], sp, { direct: true });
+  assert.ok(direct && direct.length > 30);
+  ai._crossAccountRecent.length = 0;
+});

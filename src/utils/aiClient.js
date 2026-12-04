@@ -273,8 +273,27 @@ function dateSection() {
 // 類似度チェックで弾いた候補を、再生成時のプロンプトに「これとは違う言い回しで」と渡す
 function rejectedSection(rejected) {
   return rejected?.length
-    ? `\n【却下された候補(直近の発言と似すぎ。これらとは単語も言い回しも変えること)】\n${rejected.join('\n')}`
+    ? `\n【却下された候補(直近の発言と似すぎ・長すぎ等。これらとは単語も言い回しも変え、もっと短くすること)】\n${rejected.join('\n')}`
     : '';
+}
+
+// 本物の発言(コーパス)の長さの分布から、その人がまず書かない長さを上限にする。モデルは放っておくと
+// 説明くさい50文字前後の文を書き、本人らしさが消える(issue #84, #85: suisuiの本物の発言は95%が28文字以内、
+// default.txtは44文字以内なのに、50文字前後の解説調の発言をしていた)。指示で短くさせるより、
+// 超えたら作り直させる方が確実。聞かれて答える時(direct)は長くてよいので対象外
+const VOICE_LENGTH_PERCENTILE = 0.95;
+const VOICE_LENGTH_FLOOR = 20;
+function voiceMaxLength(accountState) {
+  if (!accountState) return null;
+  if (accountState._voiceMaxLength !== undefined) return accountState._voiceMaxLength;
+  const lens = (accountState.corpusLines || []).map((l) => l.length).sort((a, b) => a - b);
+  const max = lens.length >= EMOJI_HABIT_MIN_LINES ? Math.max(VOICE_LENGTH_FLOOR, lens[Math.floor(lens.length * VOICE_LENGTH_PERCENTILE)]) : null;
+  accountState._voiceMaxLength = max;
+  return max;
+}
+function tooLongForVoice(text, accountState) {
+  const max = voiceMaxLength(accountState);
+  return Boolean(max && text && text.length > max);
 }
 // bot臭さ対策として類似度チェック・プロンプトの「これは避けて」に渡す直近発言の保持件数。
 // 4件だと、口癖への偏りが強いペルソナでは数分の間隔でも古い発言が枠から押し出されて
@@ -1090,7 +1109,8 @@ async function getAIResponse(accountState, userMsg, history = [], speakerMsg = n
     accountState,
     'AI',
     (rejected) => getAIResponseOnce(accountState, userMsg, history, speakerMsg, { ...options, rejected }),
-    userMsg
+    userMsg,
+    options.direct ? null : (text) => (tooLongForVoice(text, accountState) ? '本人の発言として長すぎる' : null)
   );
 }
 
@@ -1214,7 +1234,12 @@ async function generateSelfTalk(accountState = null, topicHint = null, role = nu
     'SELF-TALK',
     (rejected) => generateSelfTalkOnce(accountState, topicHint, role, rejected, contextText),
     null,
-    topicHint ? (text) => (isPossessionJoke(text) ? 'お題を自分の持ち物にこじつけた冗談' : null) : null
+    (text) =>
+      topicHint && isPossessionJoke(text)
+        ? 'お題を自分の持ち物にこじつけた冗談'
+        : tooLongForVoice(text, accountState)
+          ? '本人の発言として長すぎる'
+          : null
   );
 }
 
@@ -1345,5 +1370,6 @@ module.exports = {
   isPossessionJoke,
   _visionHealth: visionHealth,
   _crossAccountRecent: crossAccountRecent,
-  matchEmojiHabit
+  matchEmojiHabit,
+  tooLongForVoice
 };
