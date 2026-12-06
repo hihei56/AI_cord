@@ -188,6 +188,16 @@ function hookErrors() {
   };
 }
 
+// 「話題が真面目・哲学的・政治的」だけを理由にした指摘も報告しない。判定役は前後の会話を見られず、
+// 「内容でなく口調で判断」と伝えても話題の重さで判定し続けた(issue #85の一部, #87: 「禅とかブッディズム
+// 結局『今ここ』ってだけだよな」は口調も長さも本人の範囲内)。具体的な口調の食い違い(語尾・一人称・敬語・
+// 長さ・絵文字・句読点・説明調)を挙げている指摘は残す
+function isTopicOnlyReason(reason) {
+  const r = reason || '';
+  if (!/(話題|内容|テーマ|哲学|政治|真面目|まじめ|深刻|シリアス|宗教)/.test(r)) return false;
+  return !/(語尾|一人称|敬語|丁寧語|長文|長い|長さ|絵文字|句読点|説明調|解説)/.test(r);
+}
+
 // ── 人格のブレの定期判定 ──
 // 「一覧に無い絵文字を使った」だけの指摘は報告しない。判定役のLLMは、プロンプトで「一覧は例」と
 // 伝えても絵文字一覧を厳密なリストとして扱い、口調は合っているのに絵文字だけで食い違いと判定し続けた
@@ -242,7 +252,7 @@ async function checkPersonaDrift() {
       for (const line of out.split('\n')) {
         const m = line.match(/^\s*(\d+)\s*[|｜:：.]\s*(.+)$/);
         const post = m && recent[Number(m[1]) - 1];
-        if (!post || isEmojiOnlyReason(m[2]) || isFirstPersonOnlyReason(m[2])) continue;
+        if (!post || isEmojiOnlyReason(m[2]) || isFirstPersonOnlyReason(m[2]) || isTopicOnlyReason(m[2])) continue;
         // 理由が短すぎる(「企業」だけ等)のは判定役の出力が壊れている(issue #81)
         if (m[2].trim().length < DRIFT_REASON_MIN_LENGTH) continue;
         // 同じ発言は直近の発言に残っている間、6時間ごとに判定し直されて何度も報告されていた(issue #79, #80)
@@ -280,6 +290,7 @@ function register(clients) {
 
 module.exports = {
   isEmojiOnlyReason,
+  isTopicOnlyReason,
   isFirstPersonOnlyReason,
   register,
   report,

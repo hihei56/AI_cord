@@ -202,3 +202,9 @@ test('人格判定で、同じ発言を何度も報告せず、壊れた短い�
   await selfMonitor.checkPersonaDrift();
   assert.equal(selfMonitor.flush().length, 0, '同じ発言は二度報告しない');
 });
+
+test('人格判定で「話題が真面目・哲学的」だけの指摘は報告しない。具体的な口調の食い違いは残す (issue #87)', () => {
+  assert.equal(selfMonitor.isTopicOnlyReason('哲学的・真面目な語り口で、キャラの軽いノリや下ネタ中心の口調と合わない。'), true);
+  assert.equal(selfMonitor.isTopicOnlyReason('内容が政治的で長文・丁寧語寄り'), false, '長文・丁寧語という具体的な食い違いがある');
+  assert.equal(selfMonitor.isTopicOnlyReason('一人称が「私」で別人のよう'), false);
+});
