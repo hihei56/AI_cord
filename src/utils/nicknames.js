@@ -17,6 +17,8 @@ for (const [id, name] of Object.entries(overrides)) {
 
 // 優先順位: config/nicknames.json の個別登録 > サーバーのニックネーム(member.displayName) > Discordのusername
 function resolveDisplayName(user, member) {
+  // 作者の情報が無いメッセージ(システムメッセージ等)を会話履歴に並べる時に落ちないようにする(issue #89〜#91)
+  if (!user) return member?.displayName || '(不明)';
   return config.nicknames?.[user.id] || member?.displayName || user.username;
 }
 

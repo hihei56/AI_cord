@@ -22,7 +22,7 @@ module.exports = {
       const batch = await msg.channel.messages.fetch({ limit: 100, before });
       if (batch.size === 0) break;
       for (const m of batch.values()) {
-        if (m.author.id === targetUser.id && m.content.trim()) collected.push(m.content.trim());
+        if (m.author?.id === targetUser.id && m.content.trim()) collected.push(m.content.trim());
       }
       before = batch.last().id;
       if (batch.size < 100) break;

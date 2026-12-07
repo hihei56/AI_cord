@@ -29,13 +29,13 @@ function loadCommands() {
 // 多く(全メンバーキャッシュは重すぎるため)、キャッシュに無いと本当はロールを持っていても
 // nullになってしまう。そのためキャッシュに無ければ明示的にfetchして確実に判定する
 async function canRunCommands(msg, client, state) {
-  if (msg.author.id === client.user.id) return { allowed: true };
-  if (state.commandUserIds?.includes(msg.author.id)) return { allowed: true };
+  if (msg.author?.id === client.user.id) return { allowed: true };
+  if (state.commandUserIds?.includes(msg.author?.id)) return { allowed: true };
   if (!msg.guild) return { allowed: false, reason: 'DM(サーバー外)' };
-  if (msg.guild.ownerId === msg.author.id) return { allowed: true };
+  if (msg.guild.ownerId === msg.author?.id) return { allowed: true };
 
   try {
-    const member = msg.member ?? (await msg.guild.members.fetch(msg.author.id));
+    const member = msg.member ?? (await msg.guild.members.fetch(msg.author?.id));
     if (member.permissions?.has('ADMINISTRATOR')) return { allowed: true };
     const allowed = (state.commandRoleIds || []).some((id) => member.roles.cache.has(id));
     return {
@@ -64,7 +64,7 @@ function registerCommandHandler(client) {
     if (!permission.allowed) {
       logger.log(
         'COMMAND',
-        `[${client.accountState.id}] ${msg.author.username}(userId=${msg.author.id})のコマンドを権限なしで拒否 (${permission.reason}): ${msg.content.slice(0, 50)}`
+        `[${client.accountState.id}] ${msg.author.username}(userId=${msg.author?.id})のコマンドを権限なしで拒否 (${permission.reason}): ${msg.content.slice(0, 50)}`
       );
       return;
     }

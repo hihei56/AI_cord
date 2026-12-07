@@ -77,7 +77,7 @@ function recordMessage(msg, { isOwn, isHuman }) {
 
   if (msg.type === 'GUILD_MEMBER_JOIN') {
     d.joins++;
-    store.state.newcomers[hashUser(store, msg.author.id)] = { joinedAt: now, firstMsgAt: null, responded: false };
+    store.state.newcomers[hashUser(store, msg.author?.id)] = { joinedAt: now, firstMsgAt: null, responded: false };
     store.dirty = true;
     return;
   }
@@ -85,7 +85,7 @@ function recordMessage(msg, { isOwn, isHuman }) {
   // 新規参加者の最初の発言のあと、別の誰か(AI含む)が同じチャンネルで反応したか
   store.pendingFirst = store.pendingFirst.filter((p) => now - p.at < NEWCOMER_REPLY_WINDOW_MS);
   for (const p of store.pendingFirst) {
-    if (p.channelId === msg.channel.id && p.authorId !== msg.author.id && store.state.newcomers[p.hash]) {
+    if (p.channelId === msg.channel.id && p.authorId !== msg.author?.id && store.state.newcomers[p.hash]) {
       store.state.newcomers[p.hash].responded = true;
     }
   }
@@ -93,17 +93,17 @@ function recordMessage(msg, { isOwn, isHuman }) {
   if (isOwn) {
     d.own++;
   } else if (isHuman) {
-    const h = hashUser(store, msg.author.id);
+    const h = hashUser(store, msg.author?.id);
     d.human++;
     d.channels[msg.channel.id] = (d.channels[msg.channel.id] || 0) + 1;
     d.hours[Math.floor(hourOfDayJST())]++;
     d.authors[h] = (d.authors[h] || 0) + 1;
-    if (msg.type === 'REPLY' && msg.mentions?.repliedUser && msg.mentions.repliedUser.id !== msg.author.id) d.replies++;
+    if (msg.type === 'REPLY' && msg.mentions?.repliedUser && msg.mentions.repliedUser.id !== msg.author?.id) d.replies++;
 
     const nc = store.state.newcomers[h];
     if (nc && !nc.firstMsgAt && now - nc.joinedAt < NEWCOMER_TRACK_DAYS * 86400000) {
       nc.firstMsgAt = now;
-      store.pendingFirst.push({ hash: h, authorId: msg.author.id, channelId: msg.channel.id, at: now });
+      store.pendingFirst.push({ hash: h, authorId: msg.author?.id, channelId: msg.channel.id, at: now });
     }
   } else {
     return;

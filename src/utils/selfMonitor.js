@@ -129,7 +129,7 @@ function checkOwnMessage(msg, client) {
     const cache = msg.channel.messages.cache;
     const target = cache.get(refId);
     if (target && require('./aiClient').isParrot(text, target.content)) report('parrot', account, '相手の言葉をなぞっただけの返信', text);
-    const twice = [...cache.values()].some((m) => m.id !== msg.id && m.author.id === msg.author.id && m.reference?.messageId === refId);
+    const twice = [...cache.values()].some((m) => m.id !== msg.id && m.author?.id === msg.author?.id && m.reference?.messageId === refId);
     if (twice) report('duplicate-reply', account, '同じ発言に2回以上返信した', text);
   }
 
@@ -141,7 +141,7 @@ function checkOwnMessage(msg, client) {
   const humanTiming = require('./humanTiming');
   const before = [...msg.channel.messages.cache.values()].filter((m) => m.id !== msg.id && m.createdTimestamp <= msg.createdTimestamp);
   if (
-    prev && prev.author.id === msg.author.id && msg.createdTimestamp - prev.createdTimestamp > 10 * 60000 && !msg.reference &&
+    prev && prev.author?.id === msg.author?.id && msg.createdTimestamp - prev.createdTimestamp > 10 * 60000 && !msg.reference &&
     humanTiming.shouldHoldOff(before, msg.createdTimestamp)
   ) {
     report('talking-to-void', account, '誰も反応していないのに同じアカウントが続けて投稿した', text);
@@ -276,7 +276,7 @@ function register(clients) {
     client.on('messageCreate', (msg) => {
       try {
         if (!msg.guild) return;
-        if (msg.author.id === client.user?.id) setTimeout(() => checkOwnMessage(msg, client), AI_POST_WAIT_MS).unref?.();
+        if (msg.author?.id === client.user?.id) setTimeout(() => checkOwnMessage(msg, client), AI_POST_WAIT_MS).unref?.();
         // 人間の発言のチェックは1アカウント分だけで足りる(全アカウントが同じ発言を受信するため)
         else if (client === clients.find((c) => c.user && c.guilds.cache.has(msg.guild.id))) checkHumanMessage(msg, client);
       } catch (err) {

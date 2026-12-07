@@ -16,7 +16,11 @@ const userRules = require('../utils/userRules');
 // Tupperbox等のプロキシBotは、本人の発言を削除してwebhookで再送する仕組み。
 // webhook経由のメッセージも author.bot が true になるが、本物のBotアカウント
 // (webhookIdを持たない)とは区別し、実際の発言として扱う。
+// 作者の情報が無いメッセージ(システムメッセージ・削除済みユーザー等)は人間として扱わない。
+// 以前は author.bot を直接読んでいて、作者が null のメッセージがキャッシュに入ると連投チェックや
+// 返信処理全体が落ちていた(issue #89〜#91)
 function isRealUser(message) {
+  if (!message?.author) return false;
   return !message.author.bot || Boolean(message.webhookId);
 }
 
@@ -70,7 +74,7 @@ function collectBatch(msg) {
   const batch = [...msg.channel.messages.cache.values()]
     .filter(
       (m) =>
-        m.author.id === msg.author.id &&
+        m.author?.id === msg.author?.id &&
         m.createdTimestamp >= msg.createdTimestamp &&
         m.createdTimestamp - msg.createdTimestamp <= HOLD.batchWindowMs
     )
@@ -120,7 +124,7 @@ const REPLY_CHANCE_JITTER = 0.15;
 const HOLD = { windowMs: 180000, cooldownSeconds: 15, batchWindowMs: 20000, ...(config.conversationHold || {}) };
 
 function holdKey(msg) {
-  return `${msg.channel.id}:${msg.author.id}`;
+  return `${msg.channel.id}:${msg.author?.id}`;
 }
 
 function isEngaged(state, msg) {
@@ -176,7 +180,7 @@ function resolveChance(msg, client, state, presenceLevel) {
 // 不自然なので除外する。TupperboxのようなWebhookプロキシ経由の発言は実際の
 // ユーザーの発言として扱う(isRealUserと同じ考え方)
 function isReactableMessage(msg) {
-  if (msg.author.bot && !msg.webhookId && !isOwnAccount(msg.author.id)) return false;
+  if (msg.author?.bot && !msg.webhookId && !isOwnAccount(msg.author?.id)) return false;
   return true;
 }
 
@@ -202,7 +206,8 @@ function registerMessageHandler(client) {
   const state = client.accountState;
 
   client.on('messageCreate', async (msg) => {
-    if (msg.author.id === client.user.id) return;
+    if (!msg.author) return;
+    if (msg.author?.id === client.user.id) return;
 
     // リアクションだけは返信ロジック(cooldown・crowdGuard・兄弟アカウント除外等)とは
     // 独立して判定する。await を挟まないここまでのガードだけ満たせば良い軽量な処理なので、
@@ -221,13 +226,13 @@ function registerMessageHandler(client) {
     // 兄弟アカウント(他の自分のアカウント)の発言には、ここから先の通常の返信確率
     // ロジックでは反応しない。両アカウントが互いに際限なく返信し続けるのを防ぐため。
     // 意図的な掛け合いは conversationSeedHandler が専用ルートで行う。
-    if (isOwnAccount(msg.author.id)) return;
+    if (isOwnAccount(msg.author?.id)) return;
     if (state.lockedDown) return;
     // config/settings.jsonのaiPosting.enabled=falseでAIの返信を止める(リアクション・コマンドは別系統なので動く)
     if (config.aiPosting?.enabled === false) return;
     if (!state.guildStore.isAllowedGuild(msg.guild?.id)) return;
     if (!isRealUser(msg)) return;
-    if (state.allowedReplyUserIds?.length && !state.allowedReplyUserIds.includes(msg.author.id)) return;
+    if (state.allowedReplyUserIds?.length && !state.allowedReplyUserIds.includes(msg.author?.id)) return;
 
     // テスト用チャンネルは応答チャンネル登録・クールダウン・確率・crowdGuardを
     // 全部無視して常に即応答する(動作確認用)。それ以外は今まで通りのガードを適用
@@ -257,7 +262,7 @@ function registerMessageHandler(client) {
         const sorted = await recentSorted(msg.channel, config.recentDuplicateGuard.fetchLimit);
         if (isDuplicateBurst(sorted)) return;
         // 直前が自分の発言でも、その相手と会話を続けている/名前を呼ばれた時は返す
-        if (sorted.length >= 2 && sorted[1].author.id === client.user.id && !engaged && !isCalledByName(msg, client)) return;
+        if (sorted.length >= 2 && sorted[1].author?.id === client.user.id && !engaged && !isCalledByName(msg, client)) return;
       } catch (err) {
         // 連投チェックができなくても返信自体は試みる(チェックのために返信を止めない)
         logger.error('MESSAGE', `[${state.id}] 連投チェック用の履歴取得に失敗: ${err.message}`);
@@ -346,8 +351,8 @@ function registerMessageHandler(client) {
       // 長期記憶: このやり取りを記録し、生ログが溜まっていれば要約する。
       // 返信を遅らせたくないのでawaitせずバックグラウンドで実行する
       const speakerLabel = resolveDisplayName(msg.author, msg.member);
-      recordMemory(state, msg.author.id, speakerLabel, userMsg, reply);
-      compressUserMemoryIfNeeded(state, msg.author.id, speakerLabel).catch((err) => logger.error('MEMORY', err));
+      recordMemory(state, msg.author?.id, speakerLabel, userMsg, reply);
+      compressUserMemoryIfNeeded(state, msg.author?.id, speakerLabel).catch((err) => logger.error('MEMORY', err));
     } catch (err) {
       logger.error('MESSAGE', err);
     } finally {

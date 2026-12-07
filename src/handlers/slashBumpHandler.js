@@ -211,7 +211,7 @@ function scheduleNextBump(clients, target) {
 function handleBumpResponse(clients, msg) {
   const targets = store
     .getTargets()
-    .filter((t) => t.botId === msg.author.id && t.channelId === msg.channel.id && t.mode !== 'daily');
+    .filter((t) => t.botId === msg.author?.id && t.channelId === msg.channel.id && t.mode !== 'daily');
   if (targets.length === 0) return;
 
   const content = msg.content;
@@ -270,7 +270,7 @@ function registerSlashBumpHandler(clients) {
 
   for (const client of clients) {
     client.on('messageCreate', (msg) => {
-      if (!msg.author.bot) return;
+      if (!msg.author?.bot) return;
       handleBumpResponse(clients, msg);
     });
   }

@@ -85,7 +85,7 @@ function unansweredRun(messages) {
   let own = 0;
   let lastAt = null;
   for (const m of sorted) {
-    if (!isOwnAccount(m.author.id)) break;
+    if (!isOwnAccount(m.author?.id)) break;
     own++;
     // AI同士の掛け合い(リプライでつながった一連の発言)は、口火の1通(リプライでない発言)だけを数える
     if (!m.reference?.messageId) count++;

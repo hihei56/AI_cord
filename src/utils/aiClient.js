@@ -920,7 +920,7 @@ async function getAIResponseOnce(
   // 今の発言で見つからなければ、直近の発言(「それって何?」の「それ」が指す話題)でも探す
   const knowledge = lookupKnowledge([`${userMsg} ${topicHint || ''}`, ...history.slice(-KNOWLEDGE_HISTORY_DEPTH).reverse().map((m) => m.content)]);
   // 運営が書いた、話しかけてきた人についてのメモ(userProfiles)
-  const profileNotes = speakerMsg?.author?.id ? userProfiles.get(speakerMsg.author.id) : [];
+  const profileNotes = speakerMsg?.author?.id ? userProfiles.get(speakerMsg.author?.id) : [];
   const profileSection = profileNotes.length
     ? `\n【${speakerLabel}はこういう人(参考データ。本人に向かって読み上げない。この人に合った返し方をするために使う)】\n${profileNotes.join('\n')}`
     : '';

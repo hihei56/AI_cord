@@ -12,8 +12,8 @@ const replied = new Map();
 
 function record(msg) {
   const refId = msg.reference?.messageId;
-  if (!refId || !isOwnAccount(msg.author.id)) return;
-  replied.set(`${msg.author.id}:${refId}`, Date.now());
+  if (!refId || !isOwnAccount(msg.author?.id)) return;
+  replied.set(`${msg.author?.id}:${refId}`, Date.now());
   if (replied.size > MAX_ENTRIES) replied.delete(replied.keys().next().value);
 }
 
@@ -39,7 +39,7 @@ function anyReplied(messageId) {
 }
 
 function register(clients) {
-  for (const client of clients) client.on('messageCreate', (msg) => msg.author.id === client.user?.id && record(msg));
+  for (const client of clients) client.on('messageCreate', (msg) => msg.author?.id === client.user?.id && record(msg));
 }
 
 module.exports = { register, record, hasReplied, anyReplied };
