@@ -62,7 +62,7 @@ module.exports = {
     const reminder = {
       id: makeId(),
       channelId: msg.channel.id,
-      userId: msg.author.id,
+      userId: msg.author?.id,
       message,
       dueAt: Date.now() + durationMs
     };

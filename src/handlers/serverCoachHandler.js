@@ -267,7 +267,7 @@ function registerServerCoachHandler(clients) {
   for (const client of clients) {
     client.on('messageCreate', (msg) => {
       if (!msg.guild || !client.accountState.guildStore.isAllowedGuild(msg.guild.id)) return;
-      const isOwn = isOwnAccount(msg.author.id) || msg.author.id === client.user?.id;
+      const isOwn = isOwnAccount(msg.author?.id) || msg.author?.id === client.user?.id;
       serverStats.recordMessage(msg, { isOwn, isHuman: !isOwn && isHuman(msg) });
     });
   }

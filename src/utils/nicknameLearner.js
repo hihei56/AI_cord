@@ -27,7 +27,7 @@ async function learnNicknames(channel, targetUserId, fetchLimit = 300) {
     for (const msg of batch.values()) {
       scanned++;
       before = msg.id;
-      if (msg.author.id === targetUserId) continue;
+      if (msg.author?.id === targetUserId) continue;
 
       const directedAtTarget = msg.mentions.has(targetUserId) || msg.mentions.repliedUser?.id === targetUserId;
       if (!directedAtTarget) continue;

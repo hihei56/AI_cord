@@ -455,8 +455,8 @@ function registerBotReplyTrigger(clients) {
 
   for (const client of clients) {
     client.on('messageCreate', (msg) => {
-      if (msg.author.id === client.user.id) return;
-      if (!isOwnAccount(msg.author.id)) return;
+      if (msg.author?.id === client.user.id) return;
+      if (!isOwnAccount(msg.author?.id)) return;
       if (client.accountState.lockedDown) return;
       if (!client.accountState.guildStore.isAllowedGuild(msg.guild?.id)) return;
       if (!client.accountState.channelStore.isAllowedChannel(msg.channel.id)) return;
@@ -466,7 +466,7 @@ function registerBotReplyTrigger(clients) {
       if (!['empty', 'few'].includes(humanPresence.level(msg.channel))) return;
       if (Math.random() > BOT_REPLY_CHANCE) return;
 
-      const posterClient = clients.find((c) => c.user?.id === msg.author.id);
+      const posterClient = clients.find((c) => c.user?.id === msg.author?.id);
       if (!posterClient) return;
 
       if (!usageLedger.canStartBackground()) return;

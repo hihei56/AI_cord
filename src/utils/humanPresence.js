@@ -33,13 +33,15 @@ const P = {
 // 書かれていて、AI同士の掛け合い側だけTupperbox等のWebhookプロキシ経由の人間を
 // 人間として数えていなかった(その人が話しかけても掛け合いが止まらなかった)
 function isHuman(m) {
+  // 作者の情報が無いメッセージ(システムメッセージ等)は人間として数えない(issue #89〜#91)
+  if (!m?.author) return false;
   return (!m.author.bot || Boolean(m.webhookId)) && !isOwnAccount(m.author.id);
 }
 
 function level(channel) {
   const since = Date.now() - P.windowMinutes * 60000;
   const recent = [...(channel?.messages?.cache?.values() || [])].filter((m) => m.createdTimestamp >= since && isHuman(m));
-  const humans = new Set(recent.map((m) => m.author.id)).size;
+  const humans = new Set(recent.map((m) => m.author?.id)).size;
   if (humans === 0) return 'empty';
   if (humans >= P.busyMinHumans || recent.length >= P.busyMinMessages) return 'busy';
   if (humans <= P.fewMaxHumans) return 'few';

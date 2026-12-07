@@ -24,7 +24,7 @@ module.exports = {
       return;
     }
 
-    const isSelf = msg.author.id === client.user.id;
+    const isSelf = msg.author?.id === client.user.id;
     const targetUserId = parseUserMention(args[0]);
 
     if (!isSelf) {

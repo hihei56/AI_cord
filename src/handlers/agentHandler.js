@@ -96,9 +96,9 @@ async function observe(channel) {
     messages,
     minutesSinceAny: minutesSince(last?.createdTimestamp),
     minutesSinceHuman: minutesSince(lastHuman?.createdTimestamp),
-    lastIsOwn: Boolean(last && isOwnAccount(last.author.id)),
+    lastIsOwn: Boolean(last && isOwnAccount(last.author?.id)),
     activeHumanChat:
-      recentHumans.length >= ACTIVE_CHAT.minMessages && new Set(recentHumans.map((m) => m.author.id)).size >= ACTIVE_CHAT.minHumans,
+      recentHumans.length >= ACTIVE_CHAT.minMessages && new Set(recentHumans.map((m) => m.author?.id)).size >= ACTIVE_CHAT.minHumans,
     unansweredQuestion: Boolean(unansweredQuestion)
   };
 }
@@ -140,7 +140,7 @@ function formatMessages(messages) {
   return messages
     .slice(-12)
     .map((m, i) => {
-      const who = isOwnAccount(m.author.id) ? `${resolveDisplayName(m.author, m.member)}(仲間のAI)` : resolveDisplayName(m.author, m.member);
+      const who = isOwnAccount(m.author?.id) ? `${resolveDisplayName(m.author, m.member)}(仲間のAI)` : resolveDisplayName(m.author, m.member);
       const ago = Math.round(minutesSince(m.createdTimestamp));
       return `[${i}] ${ago}分前 ${who}: ${(m.content || '(添付のみ)').slice(0, 120)}`;
     })
@@ -211,7 +211,7 @@ function isReplyable(msg, messages) {
   if (!msg || !isHuman(msg)) return false;
   if (minutesSince(msg.createdTimestamp) > REPLY_TARGET_MAX_MINUTES) return false;
   if (replyRegistry.anyReplied(msg.id)) return false;
-  return !messages.some((m) => isOwnAccount(m.author.id) && m.reference?.messageId === msg.id);
+  return !messages.some((m) => isOwnAccount(m.author?.id) && m.reference?.messageId === msg.id);
 }
 
 // LLMが失敗・応答不能でもループを止めないための、LLM無しで中身を決められる候補

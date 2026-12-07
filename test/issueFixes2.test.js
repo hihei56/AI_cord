@@ -218,3 +218,14 @@ test('本物の発言の長さを超える説明くさい長文は作り直さ�
   assert.ok(direct && direct.length > 30);
   ai._crossAccountRecent.length = 0;
 });
+
+test('作者の情報が無いメッセージ(システムメッセージ等)が混ざっても落ちない (issue #89〜#91)', () => {
+  const humanPresence = require('../src/utils/humanPresence');
+  const humanTiming = require('../src/utils/humanTiming');
+  const { resolveDisplayName } = require('../src/utils/nicknames');
+  const noAuthor = { id: 'sys', author: null, content: '', createdTimestamp: Date.now() };
+  assert.equal(humanPresence.isHuman(noAuthor), false);
+  assert.equal(resolveDisplayName(null, null), '(不明)');
+  assert.doesNotThrow(() => humanTiming.unansweredRun([noAuthor]));
+  assert.doesNotThrow(() => humanPresence.level({ messages: { cache: new Map([['sys', noAuthor]]) } }));
+});
