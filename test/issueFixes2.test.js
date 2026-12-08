@@ -212,10 +212,16 @@ test('本物の発言の長さを超える説明くさい長文は作り直さ�
   assert.equal(reply, 'それは盛りすぎ');
   assert.equal(ai.tooLongForVoice(long, { corpusLines }), true);
   assert.equal(ai.tooLongForVoice(long, {}), false, 'コーパスが無ければ制限しない');
-  // 直接聞かれた時は長くてよい
-  mockLLM(() => long);
-  const direct = await ai.getAIResponse({ id: 'len2', persona: 'p', recentReplies: [], corpusLines }, '国境の話', [], sp, { direct: true });
-  assert.ok(direct && direct.length > 30);
+  // 直接聞かれた質問への答えは上限の2倍まで許す(コーパスの上限20文字×2=40)
+  const answer = '中国の国境の話はたぶん主権の考え方の違いだと思う';
+  mockLLM(() => answer);
+  const direct = await ai.getAIResponse({ id: 'len2', persona: 'p', recentReplies: [], corpusLines }, '国境ってどう思う？', [], sp, { direct: true });
+  assert.equal(direct, answer);
+  // 直接の返信でも質問でなければ普段の上限(issue #93: エージェントの返信が抜け道になっていた)
+  n = 0;
+  mockLLM(() => (++n === 1 ? long : 'それは盛りすぎ'));
+  const notAsked = await ai.getAIResponse({ id: 'len3', persona: 'p', recentReplies: [], corpusLines }, '国境の話', [], sp, { direct: true });
+  assert.equal(notAsked, 'それは盛りすぎ');
   ai._crossAccountRecent.length = 0;
 });
 

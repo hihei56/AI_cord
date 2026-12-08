@@ -291,9 +291,18 @@ function voiceMaxLength(accountState) {
   accountState._voiceMaxLength = max;
   return max;
 }
-function tooLongForVoice(text, accountState) {
+function tooLongForVoice(text, accountState, factor = 1) {
   const max = voiceMaxLength(accountState);
-  return Boolean(max && text && text.length > max);
+  return Boolean(max && text && text.length > max * factor);
+}
+
+// 長さの上限の倍率。以前は直接話しかけられた時(direct)を上限の対象外にしていたが、自律エージェントの
+// 返信もdirect扱いのため、そこが抜け道になって80文字の解説が通っていた(issue #93)。
+// 質問されて答える時だけ本物の上限の2倍まで許し、それ以外の直接の返信も普段と同じ上限にする
+const VOICE_ANSWER_FACTOR = 2;
+function voiceLengthFactor(userMsg, options = {}) {
+  const asked = /[?？]\s*$/.test(userMsg || '') || isFactQuestion(userMsg || '');
+  return options.direct && asked ? VOICE_ANSWER_FACTOR : 1;
 }
 // bot臭さ対策として類似度チェック・プロンプトの「これは避けて」に渡す直近発言の保持件数。
 // 4件だと、口癖への偏りが強いペルソナでは数分の間隔でも古い発言が枠から押し出されて
@@ -1110,7 +1119,7 @@ async function getAIResponse(accountState, userMsg, history = [], speakerMsg = n
     'AI',
     (rejected) => getAIResponseOnce(accountState, userMsg, history, speakerMsg, { ...options, rejected }),
     userMsg,
-    options.direct ? null : (text) => (tooLongForVoice(text, accountState) ? '本人の発言として長すぎる' : null)
+    (text) => (tooLongForVoice(text, accountState, voiceLengthFactor(userMsg, options)) ? '本人の発言として長すぎる' : null)
   );
 }
 
