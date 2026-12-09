@@ -37,3 +37,13 @@ test('お題を自分の持ち物にこじつけた冗談は、生成後に弾�
   assert.equal(ai.isPossessionJoke('値上げで財布が氷結したら凍えるんじゃねーか'), true);
   assert.equal(ai.isPossessionJoke('円安で輸入品がまた上がるのか'), false);
 });
+
+test('自発投稿で「〜したら〜しそう」という仮定の作り話は作り直させる (issue #95)', async () => {
+  assert.equal(ai.isHypotheticalJoke('コンビニのチキンナンバー5食べたら胃が逆上げしそう'), true);
+  assert.equal(ai.isHypotheticalJoke('熊本で震度5弱って聞いたら朝のコーヒーが飛び散りそうだね'), true);
+  assert.equal(ai.isHypotheticalJoke('雨降ったら行かない'), false);
+  let n = 0;
+  mockLLM(() => (++n === 1 ? 'コンビニのチキンナンバー5食べたら胃が逆上げしそう' : 'コンビニのチキンまた値上げかよ'));
+  const text = await ai.generateSelfTalk({ id: 'hyp', persona: 'p', recentReplies: [] }, null, null);
+  assert.equal(text, 'コンビニのチキンまた値上げかよ');
+});
