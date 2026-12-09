@@ -1237,6 +1237,15 @@ function isPossessionJoke(text) {
   return POSSESSION_JOKE_RE.test(text || '');
 }
 
+// 「〜したら〜しそう/かも」という仮定の作り話(「チキンナンバー5食べたら胃が逆上げしそう」「上場で株価が
+// 天井突き抜けたら俺のGPUが借金になるかも」「財布が氷結したら凍えるんじゃねーか」)。自発投稿で繰り返し
+// 出て、毎回キャラを壊していた(issue #61, #63, #95)。本物の発言(5コーパス約5300行)ではこの形は1行だけ
+// なので、自発投稿で出たら作り直させても本人らしさは失われない
+const HYPOTHETICAL_JOKE_RE = /(たら|れば).{0,30}(しそう|なりそう|そう|かも|かもな|かもしれん|んじゃね[ーえ]?か?)(だね|だな|だわ|じゃん)?[ｗw笑！!？?…]*$/;
+function isHypotheticalJoke(text) {
+  return HYPOTHETICAL_JOKE_RE.test((text || '').trim());
+}
+
 async function generateSelfTalk(accountState = null, topicHint = null, role = null, contextText = '') {
   return withSimilarityRetry(
     accountState,
@@ -1246,7 +1255,9 @@ async function generateSelfTalk(accountState = null, topicHint = null, role = nu
     (text) =>
       topicHint && isPossessionJoke(text)
         ? 'お題を自分の持ち物にこじつけた冗談'
-        : tooLongForVoice(text, accountState)
+        : isHypotheticalJoke(text)
+          ? '「〜したら〜しそう」という仮定の作り話'
+          : tooLongForVoice(text, accountState)
           ? '本人の発言として長すぎる'
           : null
   );
@@ -1380,5 +1391,6 @@ module.exports = {
   _visionHealth: visionHealth,
   _crossAccountRecent: crossAccountRecent,
   matchEmojiHabit,
-  tooLongForVoice
+  tooLongForVoice,
+  isHypotheticalJoke
 };
