@@ -208,3 +208,10 @@ test('人格判定で「話題が真面目・哲学的」だけの指摘は報�
   assert.equal(selfMonitor.isTopicOnlyReason('内容が政治的で長文・丁寧語寄り'), false, '長文・丁寧語という具体的な食い違いがある');
   assert.equal(selfMonitor.isTopicOnlyReason('一人称が「私」で別人のよう'), false);
 });
+
+test('人格判定で「語尾のわ・だわ」だけの指摘は報告しない(本物の発言でも使う) (issue #97)', () => {
+  assert.equal(selfMonitor.isWaEndingOnlyReason('語尾の「だわ」がキャラの口調と合わない'), true);
+  assert.equal(selfMonitor.isWaEndingOnlyReason('「だわ」「わ」など女性的な語尾が使われており、設定の男性口調と合わない'), true);
+  assert.equal(selfMonitor.isWaEndingOnlyReason('語尾の「だわ」に加えて長文の解説調'), false);
+  assert.equal(selfMonitor.isWaEndingOnlyReason('シニカルさが無い'), false);
+});
