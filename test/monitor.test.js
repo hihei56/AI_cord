@@ -215,3 +215,18 @@ test('人格判定で「語尾のわ・だわ」だけの指摘は報告しな�
   assert.equal(selfMonitor.isWaEndingOnlyReason('語尾の「だわ」に加えて長文の解説調'), false);
   assert.equal(selfMonitor.isWaEndingOnlyReason('シニカルさが無い'), false);
 });
+
+test('人格判定で「長文」を理由にした指摘は、本物の発言の長さで検証する (issue #99)', async () => {
+  const corpusLines = Array.from({ length: 200 }, (_, i) => `本物の発言その${i}だよね`.padEnd(28, 'ー')); // 上限28文字
+  const st = {
+    id: 'acc99',
+    personaName: 'suisui',
+    persona: 'p',
+    corpusLines,
+    recentReplies: ['具体的にどんな形で関わるんだって聞きたかったんだよね', 'a', 'b', 'c']
+  };
+  selfMonitor.register([{ on() {}, user: null, accountState: st }]);
+  mockLLM(() => '1|長文で説明的な語り口になっており、短くテンポよく投げるという設定と合わない。');
+  await selfMonitor.checkPersonaDrift();
+  assert.equal(selfMonitor.flush().length, 0, '本物の長さの範囲内なら報告しない');
+});
