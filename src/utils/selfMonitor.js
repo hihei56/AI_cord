@@ -243,7 +243,7 @@ async function checkPersonaDrift() {
     // 本人の声のコーパスがあるアカウントは、手書きの人格設定より本物の発言の方が正解なので、それを基準に見せる。
     // 判定役は発言の前後の会話を見られないので、内容の意味(深刻そう等)ではなく口調で判断させる
     // (issue #73: 誰かの話への反応「誰か守ってくんないの？」を、本気で助けを求めていると誤読した)
-    const { isSelfVoice } = require('./aiClient');
+    const { isSelfVoice, tooLongForVoice } = require('./aiClient');
     const own = isSelfVoice(st) ? st.corpusLines.slice().sort(() => Math.random() - 0.5).slice(0, DRIFT_CORPUS_SAMPLE) : [];
     const ownSection = own.length ? `\n\n【本人の実際の過去の発言(これが正解の口調。人格設定より優先して比べる)】\n${own.join('\n')}` : '';
     const prompt =
@@ -262,6 +262,10 @@ async function checkPersonaDrift() {
         const m = line.match(/^\s*(\d+)\s*[|｜:：.]\s*(.+)$/);
         const post = m && recent[Number(m[1]) - 1];
         if (!post || isEmojiOnlyReason(m[2]) || isFirstPersonOnlyReason(m[2]) || isTopicOnlyReason(m[2]) || isWaEndingOnlyReason(m[2])) continue;
+        // 「長文・長い」を理由にした指摘は、本物の発言の長さの分布(95パーセンタイル)で検証する。
+        // 判定役は26文字の発言を「長文で説明的」と判定した(issue #99。本物のsuisuiは95%が28文字以内)。
+        // 長さはLLMの主観より、数えた数字の方が確か
+        if (/(長文|長い|長さ|長すぎ)/.test(m[2]) && (st.corpusLines?.length || 0) >= 100 && !tooLongForVoice(post, st)) continue;
         // 理由が短すぎる(「企業」だけ等)のは判定役の出力が壊れている(issue #81)
         if (m[2].trim().length < DRIFT_REASON_MIN_LENGTH) continue;
         // 同じ発言は直近の発言に残っている間、6時間ごとに判定し直されて何度も報告されていた(issue #79, #80)
