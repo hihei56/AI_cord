@@ -230,3 +230,12 @@ test('人格判定で「長文」を理由にした指摘は、本物の発言�
   await selfMonitor.checkPersonaDrift();
   assert.equal(selfMonitor.flush().length, 0, '本物の長さの範囲内なら報告しない');
 });
+
+test('人格判定で「長め」「語尾のね」は本物の数字で検証し、範囲内なら報告しない (issue #102)', async () => {
+  const corpusLines = Array.from({ length: 200 }, (_, i) => `本物の発言その${i}だよね`.padEnd(44, 'ー'));
+  const st = { id: 'acc102', personaName: 'original', persona: 'p', corpusLines, recentReplies: ['哲学者ごっこで盛り上がるのは好きだが結局誰が監査するんだろうね', 'a', 'b', 'c'] };
+  selfMonitor.register([{ on() {}, user: null, accountState: st }]);
+  mockLLM(() => '1|語尾に柔らかい「ね」を付けており、長めの説明で一行に収めていない');
+  await selfMonitor.checkPersonaDrift();
+  assert.equal(selfMonitor.flush().length, 0);
+});

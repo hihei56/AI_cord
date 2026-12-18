@@ -282,27 +282,31 @@ function rejectedSection(rejected) {
 // default.txtは44文字以内なのに、50文字前後の解説調の発言をしていた)。指示で短くさせるより、
 // 超えたら作り直させる方が確実。聞かれて答える時(direct)は長くてよいので対象外
 const VOICE_LENGTH_PERCENTILE = 0.95;
+// 質問に答える時の上限。以前は普段の上限の2倍にしていたが、default.txtでは88文字になり、本人の最長(79文字)
+// より長い解説が通っていた(issue #101)。本人が実際に書いた長い発言の範囲(99パーセンタイル)に揃える
+const VOICE_ANSWER_PERCENTILE = 0.99;
 const VOICE_LENGTH_FLOOR = 20;
-function voiceMaxLength(accountState) {
+function voiceMaxLength(accountState, percentile = VOICE_LENGTH_PERCENTILE) {
   if (!accountState) return null;
-  if (accountState._voiceMaxLength !== undefined) return accountState._voiceMaxLength;
+  accountState._voiceMaxLength = accountState._voiceMaxLength || {};
+  if (accountState._voiceMaxLength[percentile] !== undefined) return accountState._voiceMaxLength[percentile];
   const lens = (accountState.corpusLines || []).map((l) => l.length).sort((a, b) => a - b);
-  const max = lens.length >= EMOJI_HABIT_MIN_LINES ? Math.max(VOICE_LENGTH_FLOOR, lens[Math.floor(lens.length * VOICE_LENGTH_PERCENTILE)]) : null;
-  accountState._voiceMaxLength = max;
+  const max =
+    lens.length >= EMOJI_HABIT_MIN_LINES ? Math.max(VOICE_LENGTH_FLOOR, lens[Math.min(lens.length - 1, Math.floor(lens.length * percentile))]) : null;
+  accountState._voiceMaxLength[percentile] = max;
   return max;
 }
-function tooLongForVoice(text, accountState, factor = 1) {
-  const max = voiceMaxLength(accountState);
-  return Boolean(max && text && text.length > max * factor);
+function tooLongForVoice(text, accountState, answering = false) {
+  const max = voiceMaxLength(accountState, answering ? VOICE_ANSWER_PERCENTILE : VOICE_LENGTH_PERCENTILE);
+  return Boolean(max && text && text.length > max);
 }
 
-// 長さの上限の倍率。以前は直接話しかけられた時(direct)を上限の対象外にしていたが、自律エージェントの
-// 返信もdirect扱いのため、そこが抜け道になって80文字の解説が通っていた(issue #93)。
-// 質問されて答える時だけ本物の上限の2倍まで許し、それ以外の直接の返信も普段と同じ上限にする
-const VOICE_ANSWER_FACTOR = 2;
-function voiceLengthFactor(userMsg, options = {}) {
+// 質問されて答えているか。以前は直接話しかけられた時(direct)を上限の対象外にしていたが、自律エージェントの
+// 返信もdirect扱いのため抜け道になっていた(issue #93)。質問への答えだけ長め(99パーセンタイル)を許し、
+// それ以外の直接の返信も普段と同じ上限にする
+function isAnswering(userMsg, options = {}) {
   const asked = /[?？]\s*$/.test(userMsg || '') || isFactQuestion(userMsg || '');
-  return options.direct && asked ? VOICE_ANSWER_FACTOR : 1;
+  return Boolean(options.direct && asked);
 }
 // bot臭さ対策として類似度チェック・プロンプトの「これは避けて」に渡す直近発言の保持件数。
 // 4件だと、口癖への偏りが強いペルソナでは数分の間隔でも古い発言が枠から押し出されて
@@ -1119,7 +1123,7 @@ async function getAIResponse(accountState, userMsg, history = [], speakerMsg = n
     'AI',
     (rejected) => getAIResponseOnce(accountState, userMsg, history, speakerMsg, { ...options, rejected }),
     userMsg,
-    (text) => (tooLongForVoice(text, accountState, voiceLengthFactor(userMsg, options)) ? '本人の発言として長すぎる' : null)
+    (text) => (tooLongForVoice(text, accountState, isAnswering(userMsg, options)) ? '本人の発言として長すぎる' : null)
   );
 }
 

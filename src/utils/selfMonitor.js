@@ -207,6 +207,12 @@ function isWaEndingOnlyReason(reason) {
   return !/(一人称|敬語|丁寧語|長文|長い|長さ|絵文字|句読点|説明調|解説)/.test(r);
 }
 
+// 長さ・語尾の「わ」「ね」以外の、具体的な口調の食い違いを挙げているか。語尾の「ね」は本物のdefault.txtでも
+// 1896行中167行で使う(「ありそうだったけどね」)ので、それだけでは食い違いにしない(issue #102)
+function hasOtherToneProblem(reason) {
+  return /(一人称|敬語|丁寧語|絵文字|句読点|説明調|解説|別人)/.test(reason || '');
+}
+
 // ── 人格のブレの定期判定 ──
 // 「一覧に無い絵文字を使った」だけの指摘は報告しない。判定役のLLMは、プロンプトで「一覧は例」と
 // 伝えても絵文字一覧を厳密なリストとして扱い、口調は合っているのに絵文字だけで食い違いと判定し続けた
@@ -265,7 +271,7 @@ async function checkPersonaDrift() {
         // 「長文・長い」を理由にした指摘は、本物の発言の長さの分布(95パーセンタイル)で検証する。
         // 判定役は26文字の発言を「長文で説明的」と判定した(issue #99。本物のsuisuiは95%が28文字以内)。
         // 長さはLLMの主観より、数えた数字の方が確か
-        if (/(長文|長い|長さ|長すぎ)/.test(m[2]) && (st.corpusLines?.length || 0) >= 100 && !tooLongForVoice(post, st)) continue;
+        if (/(長文|長い|長め|長さ|長すぎ)/.test(m[2]) && (st.corpusLines?.length || 0) >= 100 && !tooLongForVoice(post, st) && !hasOtherToneProblem(m[2])) continue;
         // 理由が短すぎる(「企業」だけ等)のは判定役の出力が壊れている(issue #81)
         if (m[2].trim().length < DRIFT_REASON_MIN_LENGTH) continue;
         // 同じ発言は直近の発言に残っている間、6時間ごとに判定し直されて何度も報告されていた(issue #79, #80)
