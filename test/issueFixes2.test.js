@@ -203,7 +203,8 @@ test('本物の発言の長さを超える説明くさい長文は作り直さ�
   config.markov.enabled = false;
   config.ai.twoStage.enabled = false;
   ai._crossAccountRecent.length = 0;
-  const corpusLines = Array.from({ length: 200 }, (_, i) => `短い発言${i}`.slice(0, 10));
+  // 95%は10文字前後、たまに25文字の長い発言をする人(99パーセンタイル=25)
+  const corpusLines = Array.from({ length: 200 }, (_, i) => (i % 50 === 0 ? 'あ'.repeat(25) : `短い発言${i}`.slice(0, 10)));
   const long = '確かに主権未熟だったら境界感覚も曖昧になるし 中国の「国境ゼロ」ビジョン歴史的に見てもかなり奇抜だわ';
   let n = 0;
   mockLLM(() => (++n === 1 ? long : 'それは盛りすぎ'));
@@ -212,7 +213,7 @@ test('本物の発言の長さを超える説明くさい長文は作り直さ�
   assert.equal(reply, 'それは盛りすぎ');
   assert.equal(ai.tooLongForVoice(long, { corpusLines }), true);
   assert.equal(ai.tooLongForVoice(long, {}), false, 'コーパスが無ければ制限しない');
-  // 直接聞かれた質問への答えは上限の2倍まで許す(コーパスの上限20文字×2=40)
+  // 直接聞かれた質問への答えは、本人の長い発言の範囲(99パーセンタイル)まで許す
   const answer = '中国の国境の話はたぶん主権の考え方の違いだと思う';
   mockLLM(() => answer);
   const direct = await ai.getAIResponse({ id: 'len2', persona: 'p', recentReplies: [], corpusLines }, '国境ってどう思う？', [], sp, { direct: true });
@@ -234,4 +235,13 @@ test('作者の情報が無いメッセージ(システムメッセージ等)が
   assert.equal(resolveDisplayName(null, null), '(不明)');
   assert.doesNotThrow(() => humanTiming.unansweredRun([noAuthor]));
   assert.doesNotThrow(() => humanPresence.level({ messages: { cache: new Map([['sys', noAuthor]]) } }));
+});
+
+test('質問への答えでも、本人が実際に書いた長さ(99パーセンタイル)を超える解説は作り直させる (issue #101)', () => {
+  const corpusLines = Array.from({ length: 200 }, (_, i) => (i % 50 === 0 ? 'あ'.repeat(25) : `短い発言${i}`.slice(0, 10)));
+  const st = { corpusLines };
+  const lecture = '暗号資産は単なる汚い金じゃなくブロックチェーンが提供する分散型価値保存手段だ';
+  assert.equal(ai.tooLongForVoice(lecture, st, true), true);
+  assert.equal(ai.tooLongForVoice('あ'.repeat(24), st, true), false);
+  assert.equal(ai.tooLongForVoice('あ'.repeat(24), st, false), true, '普段は95パーセンタイル(最低20文字)');
 });
