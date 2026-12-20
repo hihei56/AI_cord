@@ -271,7 +271,7 @@ async function checkPersonaDrift() {
         // 「長文・長い」を理由にした指摘は、本物の発言の長さの分布(95パーセンタイル)で検証する。
         // 判定役は26文字の発言を「長文で説明的」と判定した(issue #99。本物のsuisuiは95%が28文字以内)。
         // 長さはLLMの主観より、数えた数字の方が確か
-        if (/(長文|長い|長め|長さ|長すぎ)/.test(m[2]) && (st.corpusLines?.length || 0) >= 100 && !tooLongForVoice(post, st) && !hasOtherToneProblem(m[2])) continue;
+        if (/(長文|長い|長く|長め|長さ|長すぎ|冗長)/.test(m[2]) && (st.corpusLines?.length || 0) >= 100 && !tooLongForVoice(post, st) && !hasOtherToneProblem(m[2])) continue;
         // 理由が短すぎる(「企業」だけ等)のは判定役の出力が壊れている(issue #81)
         if (m[2].trim().length < DRIFT_REASON_MIN_LENGTH) continue;
         // 同じ発言は直近の発言に残っている間、6時間ごとに判定し直されて何度も報告されていた(issue #79, #80)
