@@ -239,3 +239,12 @@ test('人格判定で「長め」「語尾のね」は本物の数字で検証�
   await selfMonitor.checkPersonaDrift();
   assert.equal(selfMonitor.flush().length, 0);
 });
+
+test('人格判定で「長く」という言い方の長さの指摘も、本物の数字で検証する (issue #104)', async () => {
+  const corpusLines = Array.from({ length: 200 }, (_, i) => `本物の発言その${i}だよね`.padEnd(28, 'ー'));
+  const st = { id: 'acc104', personaName: 'suisui', persona: 'p', corpusLines, recentReplies: ['なるほどラオウ章はまた深いね', 'a', 'b', 'c'] };
+  selfMonitor.register([{ on() {}, user: null, accountState: st }]);
+  mockLLM(() => '1|語調が長く感想的で、テンポの良い一言やツッコミがなく、キャラの軽口・突っ込みスタイルと乖離している');
+  await selfMonitor.checkPersonaDrift();
+  assert.equal(selfMonitor.flush().length, 0);
+});
