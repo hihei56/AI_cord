@@ -68,6 +68,8 @@ function buildAccountState(account) {
     replyLanguage: account.replyLanguage || null,
     // 会話での役割(settings.jsonのroles参照)。設定に無い名前なら役割なし扱い
     charRole: config.roles?.[account.charRole] ? account.charRole : null,
+    // VCで自作TTSを喋らせる設定(config.jsのresolveVoice)。nullならVCに入らない
+    voice: account.voice || null,
     channelStore: createChannelStore(account.id, account.allowedChannelId),
     reminderStore: createReminderStore(account.id),
     // ユーザーごとの長期記憶(特徴メモ)。会話が続くと相手について「覚えている」ように見せる

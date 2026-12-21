@@ -106,6 +106,27 @@ function loadNicknames() {
   }
 }
 
+// VCに入って自作の音声合成で喋る機能(src/handlers/voiceHandler.js)の設定。
+// VOICE_CHANNEL_ID[_N]が無いアカウントはVCに一切入らない(オプトイン)。
+// TTS_URL等は番号付きが無ければ無印を全アカウント共通で使う
+function resolveVoice(suffix) {
+  const env = (name) => process.env[`${name}${suffix}`] ?? process.env[name];
+  const channelId = process.env[`VOICE_CHANNEL_ID${suffix}`];
+  if (!channelId) return null;
+  return {
+    channelId,
+    // 読み上げるのはこのチャンネルでの自分の発言。未指定ならVC付属のテキストチャット
+    textChannelId: process.env[`VOICE_TEXT_CHANNEL_ID${suffix}`] || channelId,
+    tts: {
+      url: env('TTS_URL'),
+      mode: env('TTS_MODE') || 'voicevox',
+      speaker: env('TTS_SPEAKER'),
+      style: env('TTS_STYLE'),
+      speedScale: env('TTS_SPEED') !== undefined ? Number(env('TTS_SPEED')) : undefined
+    }
+  };
+}
+
 // アカウントは .env の DISCORD_TOKEN(無印、後方互換用) と
 // DISCORD_TOKEN_2, DISCORD_TOKEN_3... (2つ目以降)から読み込む。
 // 無印だけならこれまで通り単一アカウントとして動く。
@@ -155,7 +176,8 @@ function loadAccounts() {
       // 会話での役割(knower=物知り / tsukkomi=ツッコミ / boke=ボケ / listener=聞き役)。
       // settings.jsonのrolesに定義がある名前だけ有効。未指定なら役割なし(従来通り)
       charRole: process.env.ROLE || null,
-      replyLanguage: resolveReplyLanguage(process.env.REPLY_LANGUAGE)
+      replyLanguage: resolveReplyLanguage(process.env.REPLY_LANGUAGE),
+      voice: resolveVoice('')
     });
   }
 
@@ -188,7 +210,8 @@ function loadAccounts() {
       gifGenres: idListEnv(process.env[`GIF_GENRE_${i}`]),
       newsPostEnabled: boolEnv(`NEWS_POST_${i}`) ?? false,
       charRole: process.env[`ROLE_${i}`] || null,
-      replyLanguage: resolveReplyLanguage(process.env[`REPLY_LANGUAGE_${i}`])
+      replyLanguage: resolveReplyLanguage(process.env[`REPLY_LANGUAGE_${i}`]),
+      voice: resolveVoice(`_${i}`)
     });
     i++;
   }

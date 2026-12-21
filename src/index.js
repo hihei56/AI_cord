@@ -18,6 +18,7 @@ const { registerNewsPostHandler } = require('./handlers/newsPostHandler');
 const { registerHouseWatchHandler } = require('./handlers/houseWatchHandler');
 const { registerAgentHandler } = require('./handlers/agentHandler');
 const { registerServerCoachHandler } = require('./handlers/serverCoachHandler');
+const { registerVoiceHandler } = require('./handlers/voiceHandler');
 const { registerOwnAccount } = require('./utils/ownAccounts');
 const observedLog = require('./utils/observedLog');
 const serverMemory = require('./utils/serverMemory');
@@ -45,6 +46,7 @@ async function start() {
     registerCommandHandler(client);
     registerPresenceTrackerHandler(client);
     registerDiscordGuard(client);
+    registerVoiceHandler(client);
     client.once('ready', () => {
       logger.log('READY', `[${client.accountState.id}] ${client.user.tag}`);
       // 自分の名前(返信の中に書かせない・文頭に漏れた名前を消すため)
