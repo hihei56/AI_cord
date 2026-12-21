@@ -265,6 +265,7 @@
     "boardUrl": "https://nova.5ch.io/livegalileo/",
     "keyword": "",
     "requireIdHidden": true,
+    "requireEmoji": true,
     "checkIntervalMs": 120000,
     "checkIntervalJitter": 0.3,
     "firstPostDelayMs": 1500,
