@@ -101,8 +101,17 @@ function shouldHoldOff(messages, now = Date.now()) {
   return now - lastAt < UNANSWERED_RETRY_MS;
 }
 
+// 人間がこのチャンネルで最近話しているか。人間同士が話している最中に、関係ない独り言やニュースの
+// つぶやきを落とすのは不自然(麻痺斗さんとitokuさんがやり合っている間に「最近原神やばくね」等を
+// 投稿していた)。独り言は人間がしばらく黙っている時だけにする(人間がいる時の会話は返信の側でやる)
+const HUMAN_QUIET_FOR_SELF_TALK_MS = 30 * 60000;
+function humansRecentlyActive(channel, now = Date.now(), windowMs = HUMAN_QUIET_FOR_SELF_TALK_MS) {
+  const { isHuman } = require('./humanPresence');
+  return [...(channel?.messages?.cache?.values() || [])].some((m) => now - m.createdTimestamp < windowMs && isHuman(m));
+}
+
 function waitingForReply(channel, now = Date.now()) {
   return shouldHoldOff([...(channel?.messages?.cache?.values() || [])], now);
 }
 
-module.exports = { scheduleHumanLike, activeNow, waitingForReply, shouldHoldOff, unansweredRun, hourWeights, exponentialDelay, DEFAULT_CURVE, UNANSWERED_RETRY_MS, MAX_UNANSWERED_POSTS };
+module.exports = { scheduleHumanLike, activeNow, waitingForReply, humansRecentlyActive, HUMAN_QUIET_FOR_SELF_TALK_MS, shouldHoldOff, unansweredRun, hourWeights, exponentialDelay, DEFAULT_CURVE, UNANSWERED_RETRY_MS, MAX_UNANSWERED_POSTS };

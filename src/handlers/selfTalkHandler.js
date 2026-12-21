@@ -94,7 +94,7 @@ function registerSelfTalkHandler(client) {
     if (ids.length === 0) return;
     const channelId = ids[Math.floor(Math.random() * ids.length)];
     const channel = client.channels.cache.get(channelId);
-    if (!channel || !humanTiming.activeNow(channel.guild?.id) || humanTiming.waitingForReply(channel)) return;
+    if (!channel || !humanTiming.activeNow(channel.guild?.id) || humanTiming.waitingForReply(channel) || humanTiming.humansRecentlyActive(channel)) return;
     await selfPost(channel, state);
   });
 }

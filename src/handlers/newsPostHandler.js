@@ -21,7 +21,7 @@ async function newsPost(client) {
   const channel = client.channels.cache.get(channelId);
   if (!channel) return;
   // 人がいない時間帯は控え、誰も反応していない所には重ねて書かない(humanTiming参照)
-  if (!humanTiming.activeNow(channel.guild?.id) || humanTiming.waitingForReply(channel)) return;
+  if (!humanTiming.activeNow(channel.guild?.id) || humanTiming.waitingForReply(channel) || humanTiming.humansRecentlyActive(channel)) return;
 
   const headline = await getRandomHeadline();
   if (!headline) return;

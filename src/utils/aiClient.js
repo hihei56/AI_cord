@@ -385,9 +385,36 @@ function overusedClosers(recentReplies) {
   return [...counts].filter(([, n]) => n >= CLOSER_REPEAT_LIMIT).map(([c]) => c);
 }
 
-function isTooSimilarToRecent(text, recentReplies) {
+// 文末の終助詞(わ・な・よ・ね…)。アザラシの独り言が3つ続けて「〜わ」で終わっていたが、本物のsuisuiは
+// 412行中2行(0.5%)しか「〜わ」で終わらない。直近の発言で、本人の使用率から見て多すぎる回数使った終助詞は
+// 次で使わせない。コーパスが無ければ直近8件中3回を上限にする
+const FINAL_PARTICLE_RE = /(じゃん|だろ|わ|な|よ|ね|ぞ|さ|し)[ｗw笑！!？?…〜ー\s]*$/;
+const FINAL_PARTICLE_DEFAULT_LIMIT = 3;
+function finalParticleOf(text) {
+  const m = (text || '').trim().replace(EMOJI_RE, '').trim().match(FINAL_PARTICLE_RE);
+  return m ? m[1] : null;
+}
+function particleLimit(particle, accountState) {
+  const lines = accountState?.corpusLines || [];
+  if (lines.length < EMOJI_HABIT_MIN_LINES) return FINAL_PARTICLE_DEFAULT_LIMIT;
+  accountState._particleRates = accountState._particleRates || {};
+  if (accountState._particleRates[particle] === undefined) {
+    accountState._particleRates[particle] = lines.filter((l) => finalParticleOf(l) === particle).length / lines.length;
+  }
+  // 直近8件で本人なら平均何回使うか、の3倍(最低1回)まで許す
+  return Math.max(1, Math.ceil(accountState._particleRates[particle] * RECENT_REPLIES_MAX * 3));
+}
+function overusedParticle(text, recentReplies, accountState) {
+  const p = finalParticleOf(text);
+  if (!p) return false;
+  const used = (recentReplies || []).filter((r) => finalParticleOf(r) === p).length;
+  return used >= particleLimit(p, accountState);
+}
+
+function isTooSimilarToRecent(text, recentReplies, accountState = null) {
   if ((recentReplies || []).some((prev) => textSimilarity(text, prev) >= SIMILARITY_THRESHOLD)) return true;
   if (overusedClosers(recentReplies).includes(closerOf(text))) return true;
+  if (overusedParticle(text, recentReplies, accountState)) return true;
   return overusedOpeners(recentReplies).includes(openerOf(text));
 }
 
@@ -434,7 +461,7 @@ async function withSimilarityRetry(accountState, logTag, generate, echoSource = 
       logger.log(logTag, `[${accountState.id}] 他のアカウントの最近の発言と似すぎているため再生成 (${attempt + 1}/${SIMILARITY_MAX_RETRY})`);
       continue;
     }
-    if (!isTooSimilarToRecent(result, accountState?.recentReplies)) return result;
+    if (!isTooSimilarToRecent(result, accountState?.recentReplies, accountState)) return result;
     rejected.push(result);
     logger.log(logTag, `[${accountState?.id}] 直近の発言と似すぎているため再生成 (${attempt + 1}/${SIMILARITY_MAX_RETRY})`);
   }
@@ -1245,7 +1272,7 @@ function isPossessionJoke(text) {
 // 天井突き抜けたら俺のGPUが借金になるかも」「財布が氷結したら凍えるんじゃねーか」)。自発投稿で繰り返し
 // 出て、毎回キャラを壊していた(issue #61, #63, #95)。本物の発言(5コーパス約5300行)ではこの形は1行だけ
 // なので、自発投稿で出たら作り直させても本人らしさは失われない
-const HYPOTHETICAL_JOKE_RE = /(たら|れば).{0,30}(しそう|なりそう|そう|かも|かもな|かもしれん|んじゃね[ーえ]?か?)(だね|だな|だわ|じゃん)?[ｗw笑！!？?…]*$/;
+const HYPOTHETICAL_JOKE_RE = /(たら|れば).{0,30}(しそう|なりそう|そう|かも|かもな|かもしれん|んじゃね[ーえ]?か?|気失せる|失せる)(だね|だな|だわ|じゃん|わ)?[ｗw笑！!？?…]*$/;
 function isHypotheticalJoke(text) {
   return HYPOTHETICAL_JOKE_RE.test((text || '').trim());
 }

@@ -118,7 +118,10 @@ function gate(obs, channelId) {
   return null;
 }
 
-function availableActions(client, channelId) {
+// 人間が最近(30分以内)話しているチャンネルでは、新しい話題振り・ニュース・AI同士の会話を始めず、
+// 返信か何もしないかだけにする(人間同士の会話に無関係な独り言を割り込ませない)
+function availableActions(client, channelId, obs = null) {
+  if (obs && obs.minutesSinceHuman * 60000 < humanTiming.HUMAN_QUIET_FOR_SELF_TALK_MS) return ['wait', 'reply'];
   const actions = ['wait', 'reply', 'topic', 'question', 'news'];
   if (webSearch.isAvailable()) actions.push('search');
   if (findSeedPartner(client, channelId)) actions.push('seed');
@@ -318,7 +321,7 @@ async function runOnceInner(client, channel, { force = false } = {}) {
   const skipReason = force ? null : gate(obs, channel.id);
   if (skipReason) return { skipped: skipReason };
 
-  const actions = availableActions(client, channel.id);
+  const actions = availableActions(client, channel.id, force ? null : obs);
   const proposal = (await propose(client, obs, actions)) || fallbackProposal(actions, obs);
   // waitは常に候補に入れる(何もしないこと自体の効果も測り続けて比較の基準にするため)。
   // 手動実行(force)の時だけは動作確認が目的なので除外する
@@ -392,4 +395,5 @@ function registerAgentHandler(clients) {
 }
 
 module.exports = {
-  isReplyable, registerAgentHandler, runOnce, AGENT };
+  isReplyable,
+  availableActions, registerAgentHandler, runOnce, AGENT };
