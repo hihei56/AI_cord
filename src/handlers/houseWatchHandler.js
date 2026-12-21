@@ -16,6 +16,14 @@ function sleep(ms) {
 // レスが>>1しか無い間は判定できないのでnullを返す(呼び出し側で保留)
 const VISIBLE_ID = /ID:(?!\?\?\?)\S+/;
 
+// スレタイに絵文字が入っているか。お🏡スレは絵文字入りのタイトルで立つので、絵文字の無い
+// 「エロ抱き枕カバーは…」「VIPって無くなったの？（笑）」のような普通のスレはID非表示でも通知しない。
+// ©®™ は Extended_Pictographic に含まれるが、文字記号として普通に使われるので絵文字扱いしない
+const TITLE_EMOJI_RE = /(?![©®™])\p{Extended_Pictographic}/u;
+function hasEmoji(title) {
+  return TITLE_EMOJI_RE.test(title || '');
+}
+
 function isThreadIdHidden(posts) {
   const replies = posts.filter((p) => p.no >= 2).slice(0, 10);
   if (replies.length === 0) return null;
@@ -123,6 +131,7 @@ async function checkOnceInner({ manual = false } = {}) {
     boardUrl,
     keyword = '',
     requireIdHidden = true,
+    requireEmoji = true,
     firstPostDelayMs = 1500
   } = config.houseWatch || {};
   // キーワード無し+ID判定無しだと板の全スレを通知してしまうので拒否する
@@ -137,7 +146,9 @@ async function checkOnceInner({ manual = false } = {}) {
     return { found: [], error: err.message };
   }
 
-  const candidates = threads.filter((t) => (!keyword || t.title.includes(keyword)) && !store.hasSeen(t.key));
+  const candidates = threads.filter(
+    (t) => (!keyword || t.title.includes(keyword)) && (!requireEmoji || hasEmoji(t.title)) && !store.hasSeen(t.key)
+  );
   const found = [];
   const judged = [];
 
@@ -186,4 +197,4 @@ function registerHouseWatchHandler(clients) {
 module.exports = {
   sendWithFallback,
   reportFetchFailure,
-  _blockedUntil: blockedUntil, registerHouseWatchHandler, checkOnce, isThreadIdHidden };
+  _blockedUntil: blockedUntil, registerHouseWatchHandler, checkOnce, isThreadIdHidden, hasEmoji };
