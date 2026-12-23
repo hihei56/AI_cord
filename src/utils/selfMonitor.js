@@ -213,6 +213,23 @@ function hasOtherToneProblem(reason) {
   return /(一人称|敬語|丁寧語|絵文字|句読点|説明調|解説|別人)/.test(reason || '');
 }
 
+// 「感情的すぎる・シニカルと合わない」だけの指摘は、本物の発言に感情的な言い回しがどれだけあるかで検証する。
+// 特殊連鎖の「序曲だけで泣きたくなるんだが」を判定役は感情的すぎると報告したが(issue #108)、
+// 本物のdefault.txtは1896行中26行(1.4%)に「泣」がある(「郁代かわいいよ〜（泣）」「泣いてる」)。
+// 本人が普通に使う程度の感情表現なら食い違いとしない
+const EMOTION_REASON_RE = /(感情的|感情が|エモ|情緒|熱っぽ|熱すぎ|大げさ|大袈裟|感傷|センチメンタル|テンションが高)/;
+const EMOTION_WORD_RE = /(泣|涙|感動|エモ|最高|好き|嬉し|悲し|寂し|ありがて|尊い)/;
+const EMOTION_CORPUS_MIN_RATE = 0.01;
+function corpusHasEmotion(st) {
+  const lines = st?.corpusLines || [];
+  if (lines.length < 100) return false;
+  if (st._emotionRate === undefined) st._emotionRate = lines.filter((l) => EMOTION_WORD_RE.test(l)).length / lines.length;
+  return st._emotionRate >= EMOTION_CORPUS_MIN_RATE;
+}
+function isEmotionOnlyFalseAlarm(reason, st) {
+  return EMOTION_REASON_RE.test(reason || '') && !hasOtherToneProblem(reason) && corpusHasEmotion(st);
+}
+
 // ── 人格のブレの定期判定 ──
 // 「一覧に無い絵文字を使った」だけの指摘は報告しない。判定役のLLMは、プロンプトで「一覧は例」と
 // 伝えても絵文字一覧を厳密なリストとして扱い、口調は合っているのに絵文字だけで食い違いと判定し続けた
@@ -268,6 +285,7 @@ async function checkPersonaDrift() {
         const m = line.match(/^\s*(\d+)\s*[|｜:：.]\s*(.+)$/);
         const post = m && recent[Number(m[1]) - 1];
         if (!post || isEmojiOnlyReason(m[2]) || isFirstPersonOnlyReason(m[2]) || isTopicOnlyReason(m[2]) || isWaEndingOnlyReason(m[2])) continue;
+        if (isEmotionOnlyFalseAlarm(m[2], st)) continue;
         // 「長文・長い」を理由にした指摘は、本物の発言の長さの分布(95パーセンタイル)で検証する。
         // 判定役は26文字の発言を「長文で説明的」と判定した(issue #99。本物のsuisuiは95%が28文字以内)。
         // 長さはLLMの主観より、数えた数字の方が確か
@@ -309,6 +327,7 @@ function register(clients) {
 
 module.exports = {
   isEmojiOnlyReason,
+  isEmotionOnlyFalseAlarm,
   isWaEndingOnlyReason,
   isTopicOnlyReason,
   isFirstPersonOnlyReason,
