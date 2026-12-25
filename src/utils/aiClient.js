@@ -38,7 +38,14 @@ function toSingleLine(text, { maxLength = config.ai?.reply?.maxReplyLength || 60
   // answerMode(聞かれたことに数文で答える時)は複数行で返ってきても全部つなげる。
   // 句読点はどちらの場合も使わず、文の切れ目は空白にする(くだけたチャットの書き方)
   const joined = answerMode ? text.replace(/^\s*[-・*]\s*/gm, '').replace(/\s*\n+\s*/g, ' ') : text.split('\n')[0];
-  const line = joined.replace(/。/g, ' ').replace(/、/g, '').replace(/\s+/g, ' ').trim();
+  // 読点は消すが、文頭の短い感動詞(お、/え、/あー、/まあ、)の直後のものは空白にする。
+  // 消すと「お、結構上がったね」が「お結構上がったね」になり、別の言葉に読める(issue #110)
+  const line = joined
+    .replace(/。/g, ' ')
+    .replace(/(^|\s)([ぁ-んァ-ンー]{1,3})、/g, '$1$2 ')
+    .replace(/、/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return cutAtBoundary(line, maxLength);
 }
 
